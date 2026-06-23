@@ -6,7 +6,7 @@
 {
     <p><em>Loading...</em></p>    
 }
-else 
+else if (_config != null)
 {
     <ChartJsPieChart @ref="_pieChartJs" Config="@_config" Width="600" Height="300"></ChartJsPieChart>
 
@@ -40,7 +40,7 @@ else
 
 @code {
 
-    public IEnumerable<Expense> expenses { get; set; }
+    public IEnumerable<Expense> expenses { get; set; } = new List<Expense>();
     public string Message { get; set; }
 
     private PieConfig _config;
@@ -75,44 +75,50 @@ else
             }
         };
 
-        _config.Data.Labels.AddRange(expenses.Select(c => c.Category.Name).Distinct().ToArray());
+        _config.Data.Labels.AddRange(
+     (expenses ?? Enumerable.Empty<Expense>())
+         .Where(c => c.Category != null)
+         .Select(c => c.Category.Name)
+         .Distinct()
+         .ToArray()
+     );
 
         var pieSet = new PieDataset
-        {
-            BackgroundColor = new[] { ColorUtil.RandomColorString(), ColorUtil.RandomColorString(),
-                ColorUtil.RandomColorString(), ColorUtil.RandomColorString() },
-            BorderWidth = 0,
-            HoverBackgroundColor = ColorUtil.RandomColorString(),
-            HoverBorderColor = ColorUtil.RandomColorString(),
-            HoverBorderWidth = 1,
-            BorderColor = "#ffffff"
-        };
+            {
+                BackgroundColor = new[]
+         {
+        ColorUtil.RandomColorString(),
+        ColorUtil.RandomColorString(),
+        ColorUtil.RandomColorString(),
+        ColorUtil.RandomColorString()
+    },
+                BorderWidth = 0
+            };
 
-        pieSet.Data.AddRange(expenses.GroupBy(e => e.CategoryId)
-                            .Select(ec => ec.Sum(c => Convert.ToDouble(c.Amount))).ToArray());
+        pieSet.Data.AddRange(
+            (expenses ?? Enumerable.Empty<Expense>())
+                .Where(e => e.Category != null)
+                .GroupBy(e => e.CategoryId)
+                .Select(ec => ec.Sum(c => Convert.ToDouble(c.Amount)))
+                .ToArray()
+        );
+
         _config.Data.Datasets.Add(pieSet);
     }
 
     protected decimal GetTotalExpeses()
     {
-        return expenses
-                        .Where(c => c.ExpenseType == ExpenseType.Expense)
-                        .GroupBy(i => 1)
-                        .Select(g => new
-                        {
-                            Amount = g.Sum(i => i.Amount)
-                        }).FirstOrDefault().Amount;
+        return (expenses ?? Enumerable.Empty<Expense>())
+            .Where(c => c.ExpenseType == ExpenseType.Expense)
+            .Sum(i => i.Amount);
     }
+
 
     protected decimal GetTotalIncome()
     {
-        return expenses
-                      .Where(c => c.ExpenseType == ExpenseType.Income)
-                      .GroupBy(i => 1)
-                      .Select(g => new
-                      {
-                          Amount = g.Sum(i => i.Amount)
-                      }).FirstOrDefault().Amount;
+        return (expenses ?? Enumerable.Empty<Expense>())
+            .Where(c => c.ExpenseType == ExpenseType.Income)
+            .Sum(i => i.Amount);
     }
 
     protected decimal GetTotal()
